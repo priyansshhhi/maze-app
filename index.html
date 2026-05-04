@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Neon Maze — Character Quest</title>
+<style>
+  :root{
+    --bg:#1a0e2e; --fg:#f5edff; --card:#241640; --muted:#9a8bb8;
+    --primary:#ff4fb6; --secondary:#3ddcff; --accent:#caff4d;
+    --wall:#3a2363; --path:#150b25; --border:#43306b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#3a1d5c 0%,#0f0820 60%) fixed;color:var(--fg);font-family:"Space Grotesk",system-ui,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:24px}
+  header{display:flex;justify-content:space-between;align-items:center}
+  h1{font-family:ui-monospace,monospace;font-size:22px;letter-spacing:.25em;color:var(--primary);text-shadow:0 0 18px var(--primary);margin:0}
+  .pts{border:1px solid var(--border);background:#241640aa;border-radius:999px;padding:6px 16px;font-size:14px;backdrop-filter:blur(6px)}
+  .pts b{color:var(--accent);font-family:ui-monospace,monospace;text-shadow:0 0 10px var(--accent)}
+  .card{background:#241640cc;border:2px solid #ff4fb666;border-radius:18px;padding:28px;backdrop-filter:blur(8px);box-shadow:0 0 40px #ff4fb633}
+  h2{margin:0 0 6px;font-size:26px}
+  p.muted{color:var(--muted);margin:0}
+  .row{display:flex;gap:8px;margin-top:18px}
+  input{flex:1;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:#150b25;color:var(--fg);font-size:16px;outline:none}
+  input:focus{border-color:var(--primary)}
+  button{cursor:pointer;font-family:inherit;border:none;border-radius:10px;padding:10px 18px;font-weight:600;font-size:15px;transition:transform .1s, box-shadow .2s}
+  button:active{transform:scale(.97)}
+  .btn-primary{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#1a0e2e;box-shadow:0 0 20px #3ddcff99}
+  .btn-ghost{background:transparent;color:var(--fg)}
+  .btn-outline{background:transparent;color:var(--fg);border:1px solid var(--border)}
+  .btn-secondary{background:var(--secondary);color:#1a0e2e}
+  .grid-chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:8px}
+  .char{background:#241640aa;border:2px solid var(--border);border-radius:18px;padding:18px;text-align:left;color:var(--fg);transition:all .2s}
+  .char:hover:not(:disabled){border-color:var(--secondary);box-shadow:0 0 18px #3ddcff66}
+  .char.selected{border-color:var(--primary);background:#ff4fb622;box-shadow:0 0 30px #ff4fb677}
+  .char:disabled{opacity:.45;cursor:not-allowed}
+  .char .em{font-size:42px}
+  .char .nm{font-weight:700;margin-top:8px}
+  .char .lk{font-size:12px;color:var(--muted);margin-top:4px}
+  .char .lk.ok{color:var(--accent)}
+  .grid-diff{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .diff{padding:22px;border-radius:18px;background:#241640aa;border:2px solid var(--border);text-align:left;color:var(--fg);transition:all .2s}
+  .diff:hover{box-shadow:0 0 24px #ff4fb677}
+  .diff.easy{border-color:var(--accent)}
+  .diff.medium{border-color:var(--secondary)}
+  .diff.hard{border-color:var(--primary)}
+  .diff .lbl{font-size:24px;font-weight:700}
+  .diff .sz{color:var(--muted);font-size:13px;margin-top:4px}
+  .diff .rw{color:var(--accent);font-family:ui-monospace,monospace;margin-top:8px}
+  .between{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .right{display:flex;justify-content:flex-end;margin-top:8px}
+  .stats{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:620px;font-size:14px;gap:10px}
+  .stats .lbl{color:var(--muted);font-size:12px}
+  .stats .v{font-family:ui-monospace,monospace;font-weight:700}
+  .board-wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
+  .board{border:2px solid var(--border);border-radius:14px;padding:8px;background:var(--path);box-shadow:0 0 40px #ff4fb644}
+  .grid-cell{display:grid}
+  .cell{display:flex;align-items:center;justify-content:center;line-height:1}
+  .pad{display:grid;grid-template-columns:repeat(3,60px);gap:6px;justify-content:center}
+  .pad .ph{visibility:hidden}
+  .hint{font-size:12px;color:var(--muted)}
+  .win{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f0820cc;backdrop-filter:blur(10px);z-index:50}
+  .win .box{padding:36px 48px;border:2px solid var(--accent);background:var(--card);border-radius:22px;text-align:center;box-shadow:0 0 60px var(--accent);animation:pulse 1.6s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 90px var(--accent)}}
+  .win .em{font-size:64px}
+  .win .ttl{color:var(--accent);font-size:28px;font-weight:800;text-shadow:0 0 20px var(--accent);margin-top:6px}
+  .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#241640;border:1px solid var(--border);padding:10px 18px;border-radius:10px;z-index:60;animation:fade 2.6s forwards}
+  @keyframes fade{0%{opacity:0;transform:translate(-50%,-10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>◢ NEON MAZE ◣</h1>
+    <div class="pts"><span style="color:var(--muted)">Points </span><b id="ptsView">0</b></div>
+  </header>
+  <div id="app"></div>
+</div>
+
+<script>
+const CHARACTERS=[
+  {id:"fox",name:"Pip the Fox",emoji:"🦊",cost:0},
+  {id:"robot",name:"Bolt",emoji:"🤖",cost:0},
+  {id:"ghost",name:"Wisp",emoji:"👻",cost:50},
+  {id:"dragon",name:"Ember",emoji:"🐉",cost:150},
+  {id:"alien",name:"Zorg",emoji:"👽",cost:300},
+  {id:"wizard",name:"Mageon",emoji:"🧙",cost:600},
+];
+const DIFF={
+  easy:{size:11,reward:25,label:"Easy",timeBonus:0},
+  medium:{size:17,reward:75,label:"Medium",timeBonus:1},
+  hard:{size:25,reward:200,label:"Hard",timeBonus:2},
+};
+const SKEY="maze-app-state-v1";
+function load(){try{const r=localStorage.getItem(SKEY);if(!r)return def();const p=JSON.parse(r);return{points:p.points||0,unlocked:p.unlocked&&p.unlocked.length?p.unlocked:["fox","robot"],lastName:p.lastName||""}}catch{return def()}}
+function def(){return{points:0,unlocked:["fox","robot"],lastName:""}}
+function save(s){localStorage.setItem(SKEY,JSON.stringify(s))}
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2700)}
+
+// maze generator
+function genMaze(width,height){
+  const w=width%2===0?width+1:width, h=height%2===0?height+1:height;
+  const g=Array.from({length:h},()=>Array(w).fill(1));
+  const stack=[[1,1]]; g[1][1]=0;
+  while(stack.length){
+    const [x,y]=stack[stack.length-1];
+    const dirs=[[0,-2],[2,0],[0,2],[-2,0]].sort(()=>Math.random()-.5);
+    let carved=false;
+    for(const [dx,dy] of dirs){
+      const nx=x+dx, ny=y+dy;
+      if(nx>0&&ny>0&&nx<w-1&&ny<h-1&&g[ny][nx]===1){
+        g[ny][nx]=0; g[y+dy/2][x+dx/2]=0; stack.push([nx,ny]); carved=true; break;
+      }
+    }
+    if(!carved)stack.pop();
+  }
+  g[h-2][w-2]=0;
+  return g;
+}
+
+let state=load();
+let step="name", character=null, difficulty=null;
+let game=null; // { maze, pos, moves, startTime, timer, won }
+
+const app=document.getElementById("app");
+const ptsView=document.getElementById("ptsView");
+function persist(n){state=n;save(state);ptsView.textContent=state.points}
+ptsView.textContent=state.points;
+
+function render(){
+  app.innerHTML="";
+  if(step==="name")renderName();
+  else if(step==="character")renderChar();
+  else if(step==="difficulty")renderDiff();
+  else if(step==="play")renderPlay();
+}
+
+function el(html){const d=document.createElement("div");d.innerHTML=html.trim();return d.firstElementChild}
+
+function renderName(){
+  const node=el(`<section style="max-width:480px;margin:60px auto 0">
+    <div class="card">
+      <h2>Welcome, traveler.</h2>
+      <p class="muted">What shall we call you?</p>
+      <div class="row">
+        <input id="nm" maxlength="24" placeholder="Your name" />
+        <button class="btn-primary" id="enter">Enter →</button>
+      </div>
+      <p class="muted" style="margin-top:18px;font-size:12px">Tip: progress is saved on this device.</p>
+    </div></section>`);
+  app.appendChild(node);
+  const nm=node.querySelector("#nm"); nm.value=state.lastName; nm.focus();
+  const go=()=>{const t=nm.value.trim().slice(0,24);if(!t){toast("Please enter your name to begin.");return}persist({...state,lastName:t});step="character";render()};
+  nm.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+  node.querySelector("#enter").addEventListener("click",go);
+}
+
+function renderChar(){
+  const node=el(`<section style="display:flex;flex-direction:column;gap:18px">
+    <div class="between">
+      <div><h2>Hello, ${escapeHtml(state.lastName)} 👋</h2><p class="muted">Choose your hero. Win mazes to unlock more.</p></div>
+      <button class="btn-ghost" id="back">← Back</button>
+    </div>
+    <div class="grid-chars" id="chars"></div>
+    <div class="right"><button class="btn-primary" id="cont" disabled style="opacity:.4">Continue →</button></div>
+  </section>`);
+  app.appendChild(node);
+  const cont=node.querySelector("#cont");
+  const wrap=node.querySelector("#chars");
+  CHARACTERS.forEach(c=>{
+    const unlocked=state.unlocked.includes(c.id);
+    const afford=state.points>=c.cost;
+    const b=el(`<button class="char${character&&character.id===c.id?' selected':''}"${(!unlocked&&!afford)?' disabled':''}>
+      <div class="em">${c.emoji}</div>
+      <div class="nm">${c.name}</div>
+      <div class="lk ${unlocked?'ok':''}">${unlocked?'✓ Unlocked':'🔒 '+c.cost+' pts'}</div>
+    </button>`);
+    b.addEventListener("click",()=>{
+      if(!unlocked){
+        if(state.points>=c.cost){
+          persist({...state,points:state.points-c.cost,unlocked:[...state.unlocked,c.id]});
+          character=c; toast("Unlocked "+c.name+"! "+c.emoji); render();
+        } else { toast("Need "+(c.cost-state.points)+" more points to unlock "+c.name+"."); }
+      } else { character=c; render(); }
+    });
+    wrap.appendChild(b);
+  });
+  if(character){cont.disabled=false;cont.style.opacity=1}
+  cont.addEventListener("click",()=>{step="difficulty";render()});
+  node.querySelector("#back").addEventListener("click",()=>{step="name";render()});
+}
+
+function renderDiff(){
+  const node=el(`<section style="display:flex;flex-direction:column;gap:18px">
+    <div class="between">
+      <div><h2>Pick a difficulty</h2><p class="muted">Playing as ${character.emoji} <b>${character.name}</b></p></div>
+      <button class="btn-ghost" id="back">← Change hero</button>
+    </div>
+    <div class="grid-diff" id="diffs"></div>
+  </section>`);
+  app.appendChild(node);
+  const diffs=node.querySelector("#diffs");
+  Object.keys(DIFF).forEach(k=>{
+    const c=DIFF[k];
+    const b=el(`<button class="diff ${k}"><div class="lbl">${c.label}</div><div class="sz">${c.size}×${c.size} grid</div><div class="rw">+${c.reward} base pts</div></button>`);
+    b.addEventListener("click",()=>{difficulty=k;step="play";render()});
+    diffs.appendChild(b);
+  });
+  node.querySelector("#back").addEventListener("click",()=>{step="character";render()});
+}
+
+function renderPlay(){
+  const cfg=DIFF[difficulty];
+  const maze=genMaze(cfg.size,cfg.size);
+  const goal={x:maze[0].length-2,y:maze.length-2};
+  const boardPx=560, cellPx=Math.floor(boardPx/maze.length);
+  game={maze,pos:{x:1,y:1},moves:0,start:Date.now(),won:false,goal,cfg,cellPx};
+
+  const node=el(`<div class="board-wrap">
+    <div class="stats">
+      <div><div class="lbl">Player</div><div class="v">${escapeHtml(state.lastName)}</div></div>
+      <div style="text-align:center"><div class="lbl">Time</div><div class="v" id="time" style="color:var(--secondary);text-shadow:0 0 12px var(--secondary)">0s</div></div>
+      <div style="text-align:center"><div class="lbl">Moves</div><div class="v" id="moves">0</div></div>
+      <button class="btn-outline" id="quit">Quit</button>
+    </div>
+    <div class="board" style="width:${cellPx*maze[0].length+16}px">
+      <div id="grid" class="grid-cell" style="grid-template-columns:repeat(${maze[0].length},${cellPx}px);grid-template-rows:repeat(${maze.length},${cellPx}px)"></div>
+    </div>
+    <p class="hint">Use <b style="color:var(--fg);font-family:ui-monospace,monospace">arrow keys</b> or <b style="color:var(--fg);font-family:ui-monospace,monospace">WASD</b> to move. Reach the 🏁 to win.</p>
+    <div class="pad">
+      <div class="ph"></div><button class="btn-secondary" data-d="0,-1">↑</button><div class="ph"></div>
+      <button class="btn-secondary" data-d="-1,0">←</button><button class="btn-secondary" data-d="0,1">↓</button><button class="btn-secondary" data-d="1,0">→</button>
+    </div>
+  </div>`);
+  app.appendChild(node);
+  const grid=node.querySelector("#grid");
+  for(let y=0;y<maze.length;y++)for(let x=0;x<maze[0].length;x++){
+    const c=document.createElement("div"); c.className="cell";
+    c.style.width=cellPx+"px"; c.style.height=cellPx+"px";
+    c.dataset.x=x; c.dataset.y=y;
+    grid.appendChild(c);
+  }
+  paint();
+  game.timer=setInterval(()=>{node.querySelector("#time").textContent=Math.floor((Date.now()-game.start)/1000)+"s"},250);
+  node.querySelector("#quit").addEventListener("click",()=>{clearInterval(game.timer);step="difficulty";render()});
+  node.querySelectorAll(".pad button").forEach(b=>{
+    const [dx,dy]=b.dataset.d.split(",").map(Number);
+    b.addEventListener("click",()=>tryMove(dx,dy));
+  });
+}
+
+function paint(){
+  const {maze,pos,goal,cellPx}=game;
+  const cells=app.querySelectorAll(".cell");
+  cells.forEach(c=>{
+    const x=+c.dataset.x, y=+c.dataset.y;
+    const wall=maze[y][x]===1, isGoal=x===goal.x&&y===goal.y, isP=x===pos.x&&y===pos.y;
+    c.style.background=wall?"var(--wall)":(isGoal?"var(--goal)":"var(--path)");
+    c.style.boxShadow=isGoal?"inset 0 0 10px #ffffff99":"";
+    c.innerHTML=isP?`<span style="font-size:${cellPx*0.85}px">${character.emoji}</span>`:(isGoal?`<span style="font-size:${cellPx*0.7}px">🏁</span>`:"");
+  });
+}
+
+function tryMove(dx,dy){
+  if(!game||game.won)return;
+  const {maze,pos,goal,cfg}=game;
+  const nx=pos.x+dx, ny=pos.y+dy;
+  if(ny<0||ny>=maze.length||nx<0||nx>=maze[0].length)return;
+  if(maze[ny][nx]===1)return;
+  game.pos={x:nx,y:ny}; game.moves++;
+  app.querySelector("#moves").textContent=game.moves;
+  paint();
+  if(nx===goal.x&&ny===goal.y){
+    game.won=true; clearInterval(game.timer);
+    const sec=Math.max(1,Math.floor((Date.now()-game.start)/1000));
+    const tb=Math.max(0,cfg.reward-sec*(cfg.timeBonus*2));
+    const reward=cfg.reward+Math.floor(tb/2);
+    showWin();
+    setTimeout(()=>{
+      persist({...state,points:state.points+reward});
+      toast("+"+reward+" points in "+sec+"s! Total: "+state.points);
+      hideWin(); step="difficulty"; render();
+    },1300);
+  }
+}
+function showWin(){const w=el(`<div class="win"><div class="box"><div class="em">🏆</div><div class="ttl">YOU WIN!</div></div></div>`);w.id="winOv";document.body.appendChild(w)}
+function hideWin(){const w=document.getElementById("winOv");if(w)w.remove()}
+
+window.addEventListener("keydown",e=>{
+  if(step!=="play")return;
+  const k=e.key.toLowerCase();
+  if(["arrowup","w"].includes(k)){e.preventDefault();tryMove(0,-1)}
+  else if(["arrowdown","s"].includes(k)){e.preventDefault();tryMove(0,1)}
+  else if(["arrowleft","a"].includes(k)){e.preventDefault();tryMove(-1,0)}
+  else if(["arrowright","d"].includes(k)){e.preventDefault();tryMove(1,0)}
+});
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
+
+render();
+</script>
+</body>
+</html>
